@@ -13,6 +13,7 @@ $csrf = static fn(): array => [static fn(): mixed => CsrfMiddleware::handle()];
 $router->get('/', [HomeController::class, 'index']);
 
 $router->get('/jobs', [JobController::class, 'index']);
+$router->get('/' . JobController::TAN_HUONG_PATH, [JobController::class, 'tanHuong']);
 $router->get('/jobs/{slug}', [JobController::class, 'show']);
 
 // Ứng tuyển trực tuyến: form POST thật + upload CV.

@@ -23,7 +23,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // HTML và API: luôn lấy mạng (không cache) — tránh nội dung lỗi thời.
-  if (request.mode === 'navigate' || url.pathname.startsWith('/admin')
+  if (request.mode === 'navigate' || request.headers.get('X-Public-Fragment') === '1'
+      || url.pathname.startsWith('/admin')
       || url.pathname === adminPath || url.pathname.startsWith(adminPath + '/')) {
     return;
   }

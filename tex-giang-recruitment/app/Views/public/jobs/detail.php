@@ -112,6 +112,9 @@ $summary = ($job['meta_description'] ?? '') !== '' ? (string) $job['meta_descrip
         <p class="mt-4 max-w-[62ch] text-[16px] leading-[1.7] text-muted">
           <?= e($job['location'] ?: ($job['branch_name'] ?? '')) ?>
         </p>
+        <?php if ($jobPostalCode !== ''): ?>
+        <p class="mt-1 text-[14px] text-muted">Mã bưu chính <?= e($jobPostalCode) ?></p>
+        <?php endif; ?>
         <?php if (menu_link_visible('contact')): ?>
         <a href="<?= e(url('contact') . (($job['branch_slug'] ?? '') !== '' ? '?khu-vuc=' . urlencode((string) $job['branch_slug']) . '#khu-vuc-' . urlencode((string) $job['branch_slug']) : '')) ?>" class="tg-link mt-4">Xem bản đồ và tuyến xe
           <img src="<?= asset('images/icons/arrow-right.svg') ?>" alt="" aria-hidden="true" width="20" height="20" class="tg-icon text-[14px]"></a>

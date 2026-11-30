@@ -23,6 +23,13 @@ final class Seo
     private const SCHEMA = 'https://schema.org';
     private const LOGO_PATH = 'assets/images/favicons/icon-512.png';
 
+    // Mã bưu chính các xã có nhà máy tại Đồng Tháp, theo Quyết định 2334/QĐ-BKHCN.
+    private const DONG_THAP_POSTAL_CODES = [
+        'Tân Hương' => '84608',
+        'Bình Phú'  => '84806',
+        'Bình Ninh' => '84515',
+    ];
+
     /** Gốc website (không có dấu / ở cuối). */
     public static function base(): string
     {
@@ -290,13 +297,22 @@ final class Seo
             $node['addressLocality'] = $locality;
         }
 
-        // Tỉnh/thành nằm ở đoạn cuối địa chỉ: "..., Xã Bình Phú, Tỉnh Đồng Tháp".
-        if ($street !== '') {
-            $parts = array_values(array_filter(array_map('trim', explode(',', $street)), static fn(string $p): bool => $p !== ''));
-            $last = $parts === [] ? '' : (string) end($parts);
-            if ($last !== '' && preg_match('/^(Tỉnh|Thành phố|TP\.?)\s/iu', $last) === 1) {
-                $node['addressRegion'] = $last;
+        $parts = array_filter(array_map('trim', explode(',', $street)), static fn(string $p): bool => $p !== '');
+        if (preg_match('/^(?:Việt Nam|Vietnam|VN)\.?$/iu', (string) end($parts)) === 1) {
+            array_pop($parts);
+        }
+
+        $region = rtrim((string) array_pop($parts), '.');
+        if (preg_match('/^(?:Tỉnh\s+)?Đồng Tháp$/iu', $region) === 1) {
+            $node['addressRegion'] = 'Đồng Tháp';
+            $commune = preg_replace('/^Xã\s+/iu', '', (string) end($parts));
+            $commune = mb_convert_case((string) $commune, MB_CASE_TITLE, 'UTF-8');
+            if (isset(self::DONG_THAP_POSTAL_CODES[$commune])) {
+                $node['addressLocality'] = $commune;
+                $node['postalCode'] = self::DONG_THAP_POSTAL_CODES[$commune];
             }
+        } elseif (preg_match('/^(Tỉnh|Thành phố|TP\.?)\s/iu', $region) === 1) {
+            $node['addressRegion'] = $region;
         }
 
         return $node;

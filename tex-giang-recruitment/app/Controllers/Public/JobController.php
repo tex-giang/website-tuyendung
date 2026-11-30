@@ -11,24 +11,36 @@ use App\Models\Job;
 
 final class JobController extends Controller
 {
+    public const TAN_HUONG_PATH = 'jobs/khu-vuc/tan-huong';
     // Bộ lọc mức lương đã bỏ khỏi trang /jobs (dùng thanh lọc ngang 4 ô).
     // Cột jobs.salary_range vẫn được giữ và ghi khi lưu tin, để sau này có thể
     // bật lại bộ lọc mà không cần migrate dữ liệu.
 
-    public function index(): void
+    public function tanHuong(): void
+    {
+        $area = Branch::findBySlug('tan-huong');
+        if ($area === null || !(bool) $area['is_active']) {
+            $this->notFound();
+        }
+        $this->index($area);
+    }
+
+    public function index(?array $area = null): void
     {
         Job::syncExpired();
         $this->guardMenu('jobs');
+        $branches = Branch::options();
+        $jobsPath = $area === null ? 'jobs' : self::TAN_HUONG_PATH;
         $filters = [
             'q'          => trim((string) ($_GET['q'] ?? '')),
-            'location'   => (string) ($_GET['location'] ?? ''),
+            'location'   => $area['slug'] ?? (string) ($_GET['location'] ?? ''),
             'block'      => (string) ($_GET['khoi'] ?? ''),
             'department' => (string) ($_GET['department'] ?? ''),
             'sort'       => (string) ($_GET['sort'] ?? 'newest'),
         ];
 
         // Chỉ nhận giá trị có trong danh mục để tránh SQL/URL rác.
-        if (!isset(Branch::options()[$filters['location']])) {
+        if ($area === null && !isset($branches[$filters['location']])) {
             $filters['location'] = '';
         }
         if (!Job::blockValid($filters['block'])) {
@@ -43,7 +55,7 @@ final class JobController extends Controller
         // Đếm theo đúng Khối đang chọn để danh sách khớp với kết quả lọc.
         $categories = Category::optionsWithJobs(
             $filters['block'] !== '' ? $filters['block'] : null,
-            null,
+            $area['slug'] ?? null,
             false
         );
 
@@ -56,14 +68,14 @@ final class JobController extends Controller
             $filters['department'] = '';
             $cleanQuery = array_filter([
                 'q'          => $filters['q'],
-                'location'   => $filters['location'],
+                'location'   => $area === null ? $filters['location'] : '',
                 'khoi'       => $filters['block'],
                 'sort'       => $filters['sort'] !== 'newest' ? $filters['sort'] : '',
                 'page'       => ($_GET['page'] ?? '') !== '' && (int) $_GET['page'] > 1 ? (string) (int) $_GET['page'] : '',
             ], static fn(string $value): bool => $value !== '');
 
             if (!$this->isAjaxRequest()) {
-                $this->redirect(url('jobs') . ($cleanQuery === [] ? '' : '?' . http_build_query($cleanQuery)));
+                $this->redirect(url($jobsPath) . ($cleanQuery === [] ? '' : '?' . http_build_query($cleanQuery)));
             }
         }
         if (!in_array($filters['sort'], ['newest', 'urgent'], true)) {
@@ -86,7 +98,7 @@ final class JobController extends Controller
         // Query giữ nguyên để phân trang / sắp xếp không mất bộ lọc (kể cả tên tham số cũ).
         $query = [];
         foreach (['q', 'location', 'department'] as $key) {
-            if ($filters[$key] !== '') {
+            if ($filters[$key] !== '' && ($area === null || $key !== 'location')) {
                 $query[$key] = $filters[$key];
             }
         }
@@ -101,7 +113,9 @@ final class JobController extends Controller
             'result'      => $result,
             'filters'     => $filters,
             'query'       => $query,
-            'branches'    => Branch::options(),
+            'branches'    => $branches,
+            'jobsPath'    => $jobsPath,
+            'area'        => $area,
             'blocks'      => Job::BLOCKS,
             'categories'  => $categories,
         ];
@@ -112,18 +126,28 @@ final class JobController extends Controller
             $this->viewFragment('partials/public/jobs-fragment', $viewData);
         }
 
+        $breadcrumbs = [['Trang chủ', ''], ['Việc làm', 'jobs']];
+        $listingName = 'Việc làm đang tuyển tại ' . settings('legal_name');
+        if ($area !== null) {
+            $breadcrumbs[] = ['Tân Hương', $jobsPath];
+            $listingName = 'Việc làm tại Tân Hương';
+        }
+
         $this->view('public/jobs/index', $viewData + [
             'page'        => [
-                'title'       => 'Việc làm đang tuyển | ' . settings('site_name'),
-                'description' => 'Danh sách vị trí đang tuyển tại ' . settings('legal_name')
-                    . ': công nhân may, QC, kỹ sư IE, kế toán, bảo trì.',
+                'title'       => ($area === null ? 'Việc làm đang tuyển' : $listingName) . ' | ' . settings('site_name'),
+                'description' => $area === null
+                    ? 'Danh sách vị trí đang tuyển tại ' . settings('legal_name') . ': công nhân may, QC, kỹ sư IE, kế toán, bảo trì.'
+                    : 'Xem các vị trí đang tuyển tại TEX-GIANG khu Tân Hương, địa chỉ nhà máy và cách nộp hồ sơ ứng tuyển.',
+                'canonical'   => $area === null ? null : Seo::absolute(url($jobsPath))
+                    . ($result['page'] > 1 && $query === [] ? '?page=' . $result['page'] : ''),
                 'body_class'  => 'tg-public page-jobs',
                 'nav'         => 'jobs',
                 // Drawer bộ lọc mobile + lọc tại chỗ bằng fetch (không nhảy đầu trang).
                 'scripts'     => ['jobs.js'],
                 'jsonld'      => [
-                    Seo::itemList($listing, 'Việc làm đang tuyển tại ' . settings('legal_name')),
-                    Seo::breadcrumbs([['Trang chủ', ''], ['Việc làm', 'jobs']]),
+                    Seo::itemList($listing, $listingName),
+                    Seo::breadcrumbs($breadcrumbs),
                 ],
             ],
         ]);
@@ -142,10 +166,12 @@ final class JobController extends Controller
 
         $title = (string) preg_replace('/^\d+\s+/', '', (string) $job['title']);
 
+        $jobPosting = Seo::jobPosting($job);
         $this->view('public/jobs/detail', [
-            'job'     => $job,
-            'related' => Job::related($job, 3),
-            'page'    => [
+            'job'           => $job,
+            'jobPostalCode' => $jobPosting['jobLocation']['address']['postalCode'] ?? '',
+            'related'       => Job::related($job, 3),
+            'page'          => [
                 'title'       => ($job['meta_title'] ?? '') !== '' ? $job['meta_title'] : $job['title'] . ' | ' . settings('site_name'),
                 'description' => ($job['meta_description'] ?? '') !== '' ? $job['meta_description'] : excerpt((string) $job['description'], 160),
                 'body_class'  => 'tg-public page-job-detail',
@@ -153,7 +179,7 @@ final class JobController extends Controller
                 'og_title'    => $job['title'],
                 // JobPosting là điều kiện duy nhất để tin lên Google Jobs.
                 'jsonld'      => [
-                    Seo::jobPosting($job),
+                    $jobPosting,
                     Seo::breadcrumbs([
                         ['Trang chủ', ''],
                         ['Việc làm', 'jobs'],

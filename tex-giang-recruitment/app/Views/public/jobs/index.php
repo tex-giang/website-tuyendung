@@ -10,14 +10,31 @@ $hasFilter = $data['has_filter'];
       <nav aria-label="Breadcrumb" class="text-[14px] text-muted">
         <a href="<?= url('') ?>" class="transition-colors hover:text-accent">Trang chủ</a>
         <span class="mx-1.5" aria-hidden="true">/</span>
+        <?php if ($area === null): ?>
         <span class="text-body">Việc làm</span>
+        <?php else: ?>
+        <a href="<?= url('jobs') ?>" class="transition-colors hover:text-accent">Việc làm</a>
+        <span class="mx-1.5" aria-hidden="true">/</span>
+        <span class="text-body" aria-current="page">Tân Hương</span>
+        <?php endif; ?>
       </nav>
 
       <h1 class="mt-4 max-w-[900px] text-[clamp(2rem,4.4vw,3rem)] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
-        Việc làm tại TEX-GIANG
+        <?= $area === null ? 'Việc làm tại TEX-GIANG' : 'Việc làm tại Tân Hương' ?>
       </h1>
       <p class="mt-4 max-w-[62ch] text-[18px] leading-[1.6] text-muted">
+        <?php if ($area === null): ?>
         Vị trí đang mở tại Nhà máy Tân Hương 2 và TEX-GIANG. Lọc theo khu sản xuất, khối hoặc bộ phận tuyển dụng.
+        <?php if (isset($branches['tan-huong'])): ?>
+        <a href="<?= url(\App\Controllers\Public\JobController::TAN_HUONG_PATH) ?>" class="inline-block text-body underline underline-offset-2 hover:text-accent">Xem việc làm tại Tân Hương</a>.
+        <?php endif; ?>
+        <?php else: ?>
+        Tìm các vị trí đang tuyển tại khu Tân Hương.
+        <?php if (!empty($area['address'])): ?>
+        Địa chỉ nhà máy: <?= e((string) $area['address']) ?>.
+        <?php endif; ?>
+        <a href="<?= url('apply') ?>?vung=tan-huong" class="inline-block text-body underline underline-offset-2 hover:text-accent" data-tg-apply-page-link>Nộp hồ sơ tại Tân Hương</a>.
+        <?php endif; ?>
       </p>
     </div>
     <figure class="intro-photo">
@@ -33,11 +50,11 @@ $hasFilter = $data['has_filter'];
     <div id="filter-overlay" class="filter-overlay hidden" aria-hidden="true"></div>
     <aside id="filters-sidebar" class="filters-drawer hidden lg:block" aria-label="Bộ lọc việc làm">
       <form id="jobs-filter-form" class="space-y-5 rounded-card bg-surface p-5 lg:p-6" method="GET"
-            action="<?= url('jobs') ?>" data-jobs-filter>
+            action="<?= url($jobsPath) ?>" data-jobs-filter>
         <div class="flex items-center justify-between">
           <h2 class="text-[16px] font-semibold text-ink">Bộ lọc</h2>
           <div class="flex items-center gap-2">
-            <a href="<?= url('jobs') ?>" class="text-[14px] font-medium text-accent hover:underline" data-jobs-link>Xoá hết</a>
+            <a href="<?= url($jobsPath) ?>" class="text-[14px] font-medium text-accent hover:underline" data-jobs-link>Xoá hết</a>
             <button type="button" id="close-filter-drawer" class="grid h-8 w-8 place-items-center rounded-lg bg-white text-muted lg:hidden" aria-label="Đóng bộ lọc">
               <img src="<?= asset('images/icons/x-lg.svg') ?>" alt="" aria-hidden="true" width="20" height="20" class="tg-icon text-[14px]">
             </button>

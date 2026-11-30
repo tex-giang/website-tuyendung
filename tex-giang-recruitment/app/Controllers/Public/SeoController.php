@@ -5,6 +5,7 @@ namespace App\Controllers\Public;
 
 use App\Core\Controller;
 use App\Core\Seo;
+use App\Models\Branch;
 use App\Models\Job;
 use App\Models\Post;
 
@@ -129,6 +130,9 @@ final class SeoController extends Controller
         // --- Trang tĩnh ---------------------------------------------------
         $add('', null, 'daily', '1.0');
         $add('jobs', null, 'daily', '0.9');
+        if (menu_link_visible('jobs') && isset(Branch::options()['tan-huong'])) {
+            $add(JobController::TAN_HUONG_PATH, null, 'daily', '0.8');
+        }
         $add('news', null, 'daily', '0.8');
         $add('about', null, 'monthly', '0.6');
         $add('why-tex-giang', null, 'monthly', '0.6');

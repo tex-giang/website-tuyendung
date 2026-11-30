@@ -22,7 +22,7 @@ $end = $data['end'];
               class="tg-btn tg-btn--ghost h-10 px-4 text-[15px] lg:hidden">
         <img src="<?= asset('images/icons/sliders.svg') ?>" alt="" aria-hidden="true" width="20" height="20" class="tg-icon"> Bộ lọc
       </button>
-      <form method="GET" action="<?= url('jobs') ?>" id="jobs-sort-form" data-jobs-filter>
+      <form method="GET" action="<?= url($jobsPath) ?>" id="jobs-sort-form" data-jobs-filter>
         <?php foreach ($query as $key => $value): ?>
           <?php if ($key !== 'sort' && $key !== 'page' && $value !== ''): ?>
           <input type="hidden" name="<?= e($key) ?>" value="<?= e($value) ?>">
@@ -46,7 +46,7 @@ $end = $data['end'];
       </a>
     </span>
     <?php endforeach; ?>
-    <a href="<?= url('jobs') ?>" class="ml-1 text-[14px] font-medium text-accent hover:underline" data-jobs-link>Xoá tất cả bộ lọc</a>
+    <a href="<?= url($jobsPath) ?>" class="ml-1 text-[14px] font-medium text-accent hover:underline" data-jobs-link>Xoá tất cả bộ lọc</a>
   </div>
   <?php endif; ?>
 
@@ -58,12 +58,14 @@ $end = $data['end'];
 
   <?php if ($result['items'] === []): ?>
   <div id="jobs-empty-state" role="status" class="mt-6 rounded-card bg-surface p-10 text-center">
-    <h2 class="text-[20px] font-medium text-ink">Không có vị trí khớp bộ lọc</h2>
+    <h2 class="text-[20px] font-medium text-ink">
+      <?= $area !== null && !$data['has_filter'] ? 'Tân Hương hiện chưa có vị trí đang tuyển' : 'Không có vị trí khớp bộ lọc' ?>
+    </h2>
     <p class="mx-auto mt-2 max-w-[46ch] text-[16px] leading-[1.6] text-muted">
       Thử bỏ một vài điều kiện, hoặc gửi hồ sơ tự do để được tư vấn khi có đợt tuyển mới.
     </p>
     <div class="mt-6 flex flex-wrap justify-center gap-3">
-      <a href="<?= url('jobs') ?>" class="tg-btn tg-btn--ghost" data-jobs-link>Xoá bộ lọc</a>
+      <a href="<?= url($jobsPath) ?>" class="tg-btn tg-btn--ghost" data-jobs-link>Xoá bộ lọc</a>
       <a href="<?= url('apply') ?>" class="tg-btn tg-btn--primary">Nộp CV tự do</a>
     </div>
   </div>

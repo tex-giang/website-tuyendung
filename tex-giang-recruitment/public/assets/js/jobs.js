@@ -19,7 +19,6 @@
 
   var drawer = document.getElementById('filters-sidebar');
   var overlay = document.getElementById('filter-overlay');
-  var openBtn = document.getElementById('toggle-mobile-filters');
   var closeBtn = document.getElementById('close-filter-drawer');
 
   var controller = null;   // AbortController của request đang chạy
@@ -35,7 +34,7 @@
     drawer.classList.remove('hidden');
     overlay?.classList.remove('hidden');
     document.body.classList.add('has-dialog');
-    openBtn?.setAttribute('aria-expanded', 'true');
+    layout.querySelector('#toggle-mobile-filters')?.setAttribute('aria-expanded', 'true');
     closeBtn?.focus();
   }
 
@@ -44,6 +43,7 @@
     drawer.classList.add('hidden');
     overlay?.classList.add('hidden');
     document.body.classList.remove('has-dialog');
+    var openBtn = layout.querySelector('#toggle-mobile-filters');
     openBtn?.setAttribute('aria-expanded', 'false');
     if (restoreFocus !== false && isMobile()) openBtn?.focus();
   }
@@ -146,6 +146,9 @@
 
       var replaced = replaceRegion(layout, '[data-jobs-results]', doc);
       if (!replaced) throw new Error('Thiếu vùng kết quả trong phản hồi.');
+      if (drawer && !drawer.classList.contains('hidden')) {
+        layout.querySelector('#toggle-mobile-filters')?.setAttribute('aria-expanded', 'true');
+      }
 
       if (options.pushState !== false) {
         window.history.pushState({ jobsFilter: true }, '', url.toString());
@@ -277,6 +280,11 @@
 
   // Bấm vào link trong vùng kết quả (chip, phân trang, xoá hết) → fetch.
   layout.addEventListener('click', function (event) {
+    // Nút mở bộ lọc được thay cùng vùng kết quả sau mỗi lần fetch.
+    if (event.target.closest('#toggle-mobile-filters')) {
+      openDrawer();
+      return;
+    }
     var link = event.target.closest('[data-jobs-link]');
     if (!link) return;
     var href = link.getAttribute('href');
@@ -312,12 +320,11 @@
 
   // ------------------------------------------------------- Drawer sự kiện
 
-  openBtn?.addEventListener('click', openDrawer);
   closeBtn?.addEventListener('click', function () { closeDrawer(); });
   overlay?.addEventListener('click', function () { closeDrawer(); });
 
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && drawer && !drawer.classList.contains('hidden') && isMobile() && !drawer.classList.contains('lg:block')) {
+    if (event.key === 'Escape' && drawer && !drawer.classList.contains('hidden') && isMobile()) {
       closeDrawer();
     }
   });

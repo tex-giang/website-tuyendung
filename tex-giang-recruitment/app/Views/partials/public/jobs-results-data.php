@@ -11,14 +11,14 @@ $filters = $filters + [
     'q' => '', 'location' => '', 'block' => '', 'department' => '', 'sort' => 'newest',
 ];
 
-$hasFilter = $filters['q'] !== '' || $filters['location'] !== ''
+$hasFilter = $filters['q'] !== '' || ($area === null && $filters['location'] !== '')
     || $filters['block'] !== '' || $filters['department'] !== '';
 
 $chips = [];
 if ($filters['q'] !== '') {
     $chips['q'] = 'Từ khoá: ' . $filters['q'];
 }
-if ($filters['location'] !== '' && isset($branches[$filters['location']])) {
+if ($area === null && $filters['location'] !== '' && isset($branches[$filters['location']])) {
     $chips['location'] = 'Khu ' . $branches[$filters['location']];
 }
 if ($filters['block'] !== '' && isset($blocks[$filters['block']])) {
@@ -29,11 +29,11 @@ if ($filters['department'] !== '' && isset($categories[$filters['department']]))
 }
 
 /** URL giữ nguyên bộ lọc hiện tại, chỉ đổi vài tham số. */
-$pageUrl = static function (array $overrides) use ($query): string {
+$pageUrl = static function (array $overrides) use ($query, $jobsPath): string {
     $merged = array_merge($query, $overrides);
     $merged = array_filter($merged, static fn($v): bool => $v !== null && $v !== '');
     $qs = http_build_query($merged);
-    return url('jobs') . ($qs === '' ? '' : '?' . $qs);
+    return url($jobsPath) . ($qs === '' ? '' : '?' . $qs);
 };
 
 $start = $result['total'] === 0 ? 0 : (($result['page'] - 1) * $result['per_page']) + 1;
