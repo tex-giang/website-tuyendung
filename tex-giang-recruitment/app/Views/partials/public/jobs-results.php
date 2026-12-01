@@ -59,7 +59,7 @@ $end = $data['end'];
   <?php if ($result['items'] === []): ?>
   <div id="jobs-empty-state" role="status" class="mt-6 rounded-card bg-surface p-10 text-center">
     <h2 class="text-[20px] font-medium text-ink">
-      <?= $area !== null && !$data['has_filter'] ? 'Tân Hương hiện chưa có vị trí đang tuyển' : 'Không có vị trí khớp bộ lọc' ?>
+      <?= e($area !== null && !$data['has_filter'] ? $area['name'] . ' hiện chưa có vị trí đang tuyển' : 'Không có vị trí khớp bộ lọc') ?>
     </h2>
     <p class="mx-auto mt-2 max-w-[46ch] text-[16px] leading-[1.6] text-muted">
       Thử bỏ một vài điều kiện, hoặc gửi hồ sơ tự do để được tư vấn khi có đợt tuyển mới.

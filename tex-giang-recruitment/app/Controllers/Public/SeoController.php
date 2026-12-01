@@ -130,8 +130,10 @@ final class SeoController extends Controller
         // --- Trang tĩnh ---------------------------------------------------
         $add('', null, 'daily', '1.0');
         $add('jobs', null, 'daily', '0.9');
-        if (menu_link_visible('jobs') && isset(Branch::options()['tan-huong'])) {
-            $add(JobController::TAN_HUONG_PATH, null, 'daily', '0.8');
+        if (menu_link_visible('jobs')) {
+            foreach (Branch::active() as $branch) {
+                $add(JobController::REGION_PATH . $branch['slug'], null, 'daily', '0.8');
+            }
         }
         $add('news', null, 'daily', '0.8');
         $add('about', null, 'monthly', '0.6');

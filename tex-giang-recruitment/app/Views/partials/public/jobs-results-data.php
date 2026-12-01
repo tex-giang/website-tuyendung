@@ -3,7 +3,7 @@
  * Tính dữ liệu hiển thị dùng CHUNG cho trang /jobs và fragment thay tại chỗ.
  * View nhận: $filters, $result, $query, $branches, $blocks, $categories.
  *
- * Trả về mảng gồm: chips, page_url (closure), start, end, has_filter, has_query.
+ * Trả về mảng gồm: chips, page_url (closure), start, end, has_filter.
  * Không in gì ra output — chỉ tính toán.
  */
 $query = $query ?? [];
@@ -11,15 +11,11 @@ $filters = $filters + [
     'q' => '', 'location' => '', 'block' => '', 'department' => '', 'sort' => 'newest',
 ];
 
-$hasFilter = $filters['q'] !== '' || ($area === null && $filters['location'] !== '')
-    || $filters['block'] !== '' || $filters['department'] !== '';
+$hasFilter = $filters['q'] !== '' || $filters['block'] !== '' || $filters['department'] !== '';
 
 $chips = [];
 if ($filters['q'] !== '') {
     $chips['q'] = 'Từ khoá: ' . $filters['q'];
-}
-if ($area === null && $filters['location'] !== '' && isset($branches[$filters['location']])) {
-    $chips['location'] = 'Khu ' . $branches[$filters['location']];
 }
 if ($filters['block'] !== '' && isset($blocks[$filters['block']])) {
     $chips['khoi'] = 'Khối ' . $blocks[$filters['block']];

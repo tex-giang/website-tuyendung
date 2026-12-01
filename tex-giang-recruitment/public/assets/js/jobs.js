@@ -2,7 +2,7 @@
  * TEX-GIANG — trang danh sách việc làm.
  *
  * Lọc / sắp xếp / phân trang / bỏ chip **không tải lại cả trang**: JS gọi fetch
- * kèm header X-Public-Fragment, server trả về đúng phần kết quả + ô lọc, JS thay
+ * kèm header X-Public-Fragment, server trả về phần kết quả, ô lọc và đầu trang, JS thay
  * tại chỗ. Nhờ vậy trang KHÔNG nhảy về đầu mỗi lần bấm chọn.
  *
  * Nguyên tắc:
@@ -22,7 +22,6 @@
   var closeBtn = document.getElementById('close-filter-drawer');
 
   var controller = null;   // AbortController của request đang chạy
-  var inFlight = false;
   var searchTimer = null;
 
   function isMobile() { return window.innerWidth < 1024; }
@@ -84,7 +83,7 @@
     // đó chính là hành vi "chọn lại Tất cả để bỏ lọc".
     var existing = new URLSearchParams(url.search);
     existing.forEach(function (value, key) {
-      if (key === 'page') return;
+      if (key === 'page' || key === 'location') return;
       if (owned.indexOf(key) !== -1) return;
       params.set(key, value);
     });
@@ -96,7 +95,15 @@
         else params.set(key, value);
       });
     }
-    if (!keepPage) params.delete('page');
+    if (sourceForm === form) {
+      var location = form.querySelector('#filter-location');
+      var areaUrl = location?.selectedOptions[0]?.dataset.jobsUrl;
+      if (areaUrl) {
+        url.pathname = new URL(areaUrl, url).pathname;
+        params.delete('location');
+      }
+    }
+    if (keepPage && existing.has('page')) params.set('page', existing.get('page'));
 
     url.search = params.toString();
     return url;
@@ -116,11 +123,36 @@
     return true;
   }
 
+  function syncIntro(doc) {
+    var incoming = doc.querySelector('[data-jobs-intro]');
+    var current = document.querySelector('[data-jobs-intro]');
+    if (!incoming || !current) throw new Error('Thiếu đầu trang việc làm.');
+    if (current.dataset.jobsIntro !== incoming.dataset.jobsIntro) {
+      current.replaceWith(incoming);
+    }
+    var page = incoming.dataset;
+    form.querySelector('[data-jobs-reset]').href = page.jobsResetUrl;
+    document.title = page.jobsTitle;
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', page.jobsCanonical);
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', page.jobsCanonical);
+    document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]')
+      .forEach(function (meta) { meta.content = page.jobsDescription; });
+    document.querySelectorAll('meta[property="og:title"], meta[property="og:image:alt"], meta[name="twitter:title"]')
+      .forEach(function (meta) { meta.content = page.jobsTitle; });
+    var schema = doc.querySelector('template[data-jobs-schema]')?.content.querySelector('script');
+    if (schema) {
+      var currentSchema = document.head.querySelector('script[type="application/ld+json"]');
+      if (currentSchema) currentSchema.textContent = schema.textContent;
+      else document.head.append(schema);
+    }
+  }
+
   async function load(url, options) {
     options = options || {};
-    if (inFlight && controller) controller.abort();
-    controller = new AbortController();
-    inFlight = true;
+    clearTimeout(searchTimer);
+    controller?.abort();
+    var request = new AbortController();
+    controller = request;
     setBusy(true);
     announce('Đang tải danh sách việc làm…');
 
@@ -131,27 +163,31 @@
           'X-Requested-With': 'XMLHttpRequest',
           'Accept': 'text/html'
         },
-        signal: controller.signal,
+        signal: request.signal,
         credentials: 'same-origin'
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
 
       var text = await response.text();
+      if (controller !== request) return false;
       var doc = new DOMParser().parseFromString(text, 'text/html');
 
       // Cập nhật danh sách Bộ phận theo Khối mới. Các ô lọc là con trực tiếp của
       // form (để CSS grid xếp ngang), nên thay theo TỪNG Ô theo id — không có
       // wrapper bao ngoài để thay một lần.
-      syncFilterOptions(doc);
+      syncFilterOptions(doc, options.syncKeyword);
 
       var replaced = replaceRegion(layout, '[data-jobs-results]', doc);
       if (!replaced) throw new Error('Thiếu vùng kết quả trong phản hồi.');
+      syncIntro(doc);
       if (drawer && !drawer.classList.contains('hidden')) {
         layout.querySelector('#toggle-mobile-filters')?.setAttribute('aria-expanded', 'true');
       }
 
-      if (options.pushState !== false) {
-        window.history.pushState({ jobsFilter: true }, '', url.toString());
+      var target = new URL(response.url || url);
+      if (target.href !== window.location.href) {
+        if (options.pushState === false) window.history.replaceState(window.history.state, '', target);
+        else window.history.pushState({ jobsFilter: true }, '', target);
       }
       if (options.scrollToResults) scrollToResults();
       else clampScroll();
@@ -160,13 +196,15 @@
         : '');
       return true;
     } catch (error) {
-      if (error.name === 'AbortError') return false;
+      if (controller !== request || error.name === 'AbortError') return false;
       // Không fetch được → để trình duyệt tự điều hướng, vẫn dùng được như cũ.
       window.location.assign(url.toString());
       return false;
     } finally {
-      inFlight = false;
-      setBusy(false);
+      if (controller === request) {
+        controller = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -194,7 +232,7 @@
    *   - #filter-khoi / #filter-location / #filter-q: giữ đúng giá trị đã lọc.
    * Không thay cả form để tránh mất trạng thái focus và phá grid CSS.
    */
-  function syncFilterOptions(doc) {
+  function syncFilterOptions(doc, syncKeyword) {
     ['filter-q', 'filter-location', 'filter-khoi', 'filter-department'].forEach(function (id) {
       var incoming = doc.getElementById(id);
       var current = document.getElementById(id);
@@ -205,7 +243,7 @@
         current.value = incoming.value;
       } else {
         // Ô nhập: chỉ cập nhật khi khác, tránh nhảy con trỏ khi đang gõ.
-        if (current.value !== incoming.value && document.activeElement !== current) {
+        if (current.value !== incoming.value && (syncKeyword || document.activeElement !== current)) {
           current.value = incoming.value;
         }
       }
@@ -244,7 +282,7 @@
    */
   function submitByFetch(sourceForm, overrides, keepPage, scrollToResultsFlag) {
     var url = buildTarget(sourceForm, overrides, keepPage);
-    if (url.toString() === window.location.href) return;
+    if (url.toString() === window.location.href && !controller) return;
     void load(url, { scrollToResults: scrollToResultsFlag === true });
   }
 
@@ -259,8 +297,8 @@
   // Đổi select trong sidebar → tự lọc.
   form.querySelectorAll('select').forEach(function (select) {
     select.addEventListener('change', function () {
-      if (select.hasAttribute('data-block-filter')) {
-        // Đổi Khối: bỏ bộ phận đang chọn để tránh tổ hợp không hợp lệ.
+      if (select.id === 'filter-location' || select.hasAttribute('data-block-filter')) {
+        // Danh sách bộ phận phụ thuộc khu vực và khối đang chọn.
         var department = form.querySelector('[data-department-filter]');
         if (department) department.value = '';
       }
@@ -294,7 +332,7 @@
     var url = new URL(href, window.location.origin);
     // Phân trang thì đưa kết quả vào tầm mắt; bỏ chip / xoá hết thì giữ nguyên chỗ.
     var isPager = Boolean(link.closest('#jobs-pager'));
-    void load(url, { scrollToResults: isPager });
+    void load(url, { scrollToResults: isPager, syncKeyword: true });
   });
 
   // Sắp xếp: form nằm trong vùng kết quả nên bắt ở cấp layout.
@@ -315,7 +353,7 @@
 
   // Back/forward của trình duyệt → nạp lại đúng trạng thái, không push thêm history.
   window.addEventListener('popstate', function () {
-    void load(currentUrl(), { pushState: false });
+    void load(currentUrl(), { pushState: false, syncKeyword: true });
   });
 
   // ------------------------------------------------------- Drawer sự kiện

@@ -11,15 +11,15 @@ use App\Models\Job;
 
 final class JobController extends Controller
 {
-    public const TAN_HUONG_PATH = 'jobs/khu-vuc/tan-huong';
+    public const REGION_PATH = 'jobs/khu-vuc/';
     // Bộ lọc mức lương đã bỏ khỏi trang /jobs (dùng thanh lọc ngang 4 ô).
     // Cột jobs.salary_range vẫn được giữ và ghi khi lưu tin, để sau này có thể
     // bật lại bộ lọc mà không cần migrate dữ liệu.
 
-    public function tanHuong(): void
+    public function region(string $slug): void
     {
-        $area = Branch::findBySlug('tan-huong');
-        if ($area === null || !(bool) $area['is_active']) {
+        $area = Branch::findBySlug($slug);
+        if ($area === null || !(bool) $area['is_active'] || $area['slug'] !== $slug) {
             $this->notFound();
         }
         $this->index($area);
@@ -30,19 +30,25 @@ final class JobController extends Controller
         Job::syncExpired();
         $this->guardMenu('jobs');
         $branches = Branch::options();
-        $jobsPath = $area === null ? 'jobs' : self::TAN_HUONG_PATH;
+        $location = $_GET['location'] ?? '';
+        if ($area === null && is_string($location) && isset($branches[$location])) {
+            // Form HTML và liên kết cũ ?location= đều dùng cùng URL theo khu vực.
+            $params = $_GET;
+            unset($params['location']);
+            $params = array_filter($params, static fn($value): bool => is_scalar($value) && $value !== '');
+            $this->redirect(url(self::REGION_PATH . $location) . ($params === [] ? '' : '?' . http_build_query($params)));
+        }
+
+        $jobsPath = $area === null ? 'jobs' : self::REGION_PATH . $area['slug'];
         $filters = [
             'q'          => trim((string) ($_GET['q'] ?? '')),
-            'location'   => $area['slug'] ?? (string) ($_GET['location'] ?? ''),
+            'location'   => $area['slug'] ?? '',
             'block'      => (string) ($_GET['khoi'] ?? ''),
             'department' => (string) ($_GET['department'] ?? ''),
             'sort'       => (string) ($_GET['sort'] ?? 'newest'),
         ];
 
         // Chỉ nhận giá trị có trong danh mục để tránh SQL/URL rác.
-        if ($area === null && !isset($branches[$filters['location']])) {
-            $filters['location'] = '';
-        }
         if (!Job::blockValid($filters['block'])) {
             $filters['block'] = '';
         }
@@ -68,15 +74,12 @@ final class JobController extends Controller
             $filters['department'] = '';
             $cleanQuery = array_filter([
                 'q'          => $filters['q'],
-                'location'   => $area === null ? $filters['location'] : '',
                 'khoi'       => $filters['block'],
                 'sort'       => $filters['sort'] !== 'newest' ? $filters['sort'] : '',
                 'page'       => ($_GET['page'] ?? '') !== '' && (int) $_GET['page'] > 1 ? (string) (int) $_GET['page'] : '',
             ], static fn(string $value): bool => $value !== '');
 
-            if (!$this->isAjaxRequest()) {
-                $this->redirect(url($jobsPath) . ($cleanQuery === [] ? '' : '?' . http_build_query($cleanQuery)));
-            }
+            $this->redirect(url($jobsPath) . ($cleanQuery === [] ? '' : '?' . http_build_query($cleanQuery)));
         }
         if (!in_array($filters['sort'], ['newest', 'urgent'], true)) {
             $filters['sort'] = 'newest';
@@ -97,8 +100,8 @@ final class JobController extends Controller
 
         // Query giữ nguyên để phân trang / sắp xếp không mất bộ lọc (kể cả tên tham số cũ).
         $query = [];
-        foreach (['q', 'location', 'department'] as $key) {
-            if ($filters[$key] !== '' && ($area === null || $key !== 'location')) {
+        foreach (['q', 'department'] as $key) {
+            if ($filters[$key] !== '') {
                 $query[$key] = $filters[$key];
             }
         }
@@ -109,6 +112,19 @@ final class JobController extends Controller
             $query['sort'] = $filters['sort'];
         }
 
+        $breadcrumbs = [['Trang chủ', ''], ['Việc làm', 'jobs']];
+        $listingName = 'Việc làm đang tuyển tại ' . settings('legal_name');
+        if ($area !== null) {
+            $breadcrumbs[] = [$area['name'], $jobsPath];
+            $listingName = 'Việc làm tại ' . $area['name'];
+        }
+        $title = ($area === null ? 'Việc làm đang tuyển' : $listingName) . ' | ' . settings('site_name');
+        $description = $area === null
+            ? 'Danh sách vị trí đang tuyển tại ' . settings('legal_name') . ': công nhân may, QC, kỹ sư IE, kế toán, bảo trì.'
+            : 'Xem các vị trí đang tuyển tại TEX-GIANG khu ' . $area['name'] . ', địa chỉ nhà máy và cách nộp hồ sơ ứng tuyển.';
+        $canonical = Seo::absolute(url($jobsPath))
+            . ($area !== null && $result['page'] > 1 && $query === [] ? '?page=' . $result['page'] : '');
+
         $viewData = [
             'result'      => $result,
             'filters'     => $filters,
@@ -118,39 +134,25 @@ final class JobController extends Controller
             'area'        => $area,
             'blocks'      => Job::BLOCKS,
             'categories'  => $categories,
-        ];
-
-        // Lọc/sắp xếp/phân trang bằng fetch: chỉ trả phần kết quả + form lọc,
-        // KHÔNG trả cả trang → trình duyệt không nhảy về đầu trang.
-        if (\App\Core\Response::wantsPublicFragment()) {
-            $this->viewFragment('partials/public/jobs-fragment', $viewData);
-        }
-
-        $breadcrumbs = [['Trang chủ', ''], ['Việc làm', 'jobs']];
-        $listingName = 'Việc làm đang tuyển tại ' . settings('legal_name');
-        if ($area !== null) {
-            $breadcrumbs[] = ['Tân Hương', $jobsPath];
-            $listingName = 'Việc làm tại Tân Hương';
-        }
-
-        $this->view('public/jobs/index', $viewData + [
             'page'        => [
-                'title'       => ($area === null ? 'Việc làm đang tuyển' : $listingName) . ' | ' . settings('site_name'),
-                'description' => $area === null
-                    ? 'Danh sách vị trí đang tuyển tại ' . settings('legal_name') . ': công nhân may, QC, kỹ sư IE, kế toán, bảo trì.'
-                    : 'Xem các vị trí đang tuyển tại TEX-GIANG khu Tân Hương, địa chỉ nhà máy và cách nộp hồ sơ ứng tuyển.',
-                'canonical'   => $area === null ? null : Seo::absolute(url($jobsPath))
-                    . ($result['page'] > 1 && $query === [] ? '?page=' . $result['page'] : ''),
+                'title'       => $title,
+                'description' => $description,
+                'canonical'   => $canonical,
                 'body_class'  => 'tg-public page-jobs',
                 'nav'         => 'jobs',
-                // Drawer bộ lọc mobile + lọc tại chỗ bằng fetch (không nhảy đầu trang).
                 'scripts'     => ['jobs.js'],
                 'jsonld'      => [
                     Seo::itemList($listing, $listingName),
                     Seo::breadcrumbs($breadcrumbs),
                 ],
             ],
-        ]);
+        ];
+
+        if (\App\Core\Response::wantsPublicFragment()) {
+            $this->viewFragment('partials/public/jobs-fragment', $viewData);
+        }
+
+        $this->view('public/jobs/index', $viewData);
     }
 
     public function show(string $slug): void

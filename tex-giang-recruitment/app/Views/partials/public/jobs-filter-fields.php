@@ -1,4 +1,6 @@
 <?php
+use App\Controllers\Public\JobController;
+
 /**
  * Các ô nhập của bộ lọc /jobs.
  *
@@ -18,16 +20,12 @@
 
 <div>
   <label class="form-label" for="filter-location">Địa điểm</label>
-  <?php if ($area === null): ?>
   <select id="filter-location" name="location" class="form-input">
-    <option value="">Tất cả địa điểm</option>
+    <option value="" data-jobs-url="<?= url('jobs') ?>">Tất cả địa điểm</option>
     <?php foreach ($branches as $slug => $name): ?>
-    <option value="<?= e($slug) ?>"<?= $filters['location'] === $slug ? ' selected' : '' ?>>Khu <?= e($name) ?></option>
+    <option value="<?= e($slug) ?>" data-jobs-url="<?= e(url(JobController::REGION_PATH . $slug)) ?>"<?= $filters['location'] === $slug ? ' selected' : '' ?>>Khu <?= e($name) ?></option>
     <?php endforeach; ?>
   </select>
-  <?php else: ?>
-  <input id="filter-location" class="form-input" value="<?= e($area['name']) ?>" readonly>
-  <?php endif; ?>
 </div>
 
 <div>
