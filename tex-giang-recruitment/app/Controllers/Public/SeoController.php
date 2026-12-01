@@ -109,11 +109,13 @@ final class SeoController extends Controller
         /** @var array<string, array{lastmod:string, changefreq:string, priority:string}> $urls */
         $urls = [];
 
-        $add = static function (string $path, ?string $lastmod = null, string $changefreq = 'weekly', string $priority = '0.6') use (&$urls): void {
+        $add = static function (string $path, string|int|null $lastmod = null, string $changefreq = 'weekly', string $priority = '0.6') use (&$urls): void {
             $loc = Seo::absolute(url(ltrim($path, '/')));
             $stamp = '';
 
-            if ($lastmod !== null && trim($lastmod) !== '') {
+            if (is_int($lastmod)) {
+                $stamp = date(DATE_ATOM, $lastmod);
+            } elseif ($lastmod !== null && trim($lastmod) !== '') {
                 $ts = strtotime($lastmod);
                 if ($ts !== false) {
                     $stamp = date('Y-m-d', $ts);
@@ -128,11 +130,12 @@ final class SeoController extends Controller
         };
 
         // --- Trang tĩnh ---------------------------------------------------
+        $jobsLastModified = Job::listingLastModifiedByBranch();
         $add('', null, 'daily', '1.0');
-        $add('jobs', null, 'daily', '0.9');
+        $add('jobs', $jobsLastModified === [] ? null : max($jobsLastModified), 'daily', '0.9');
         if (menu_link_visible('jobs')) {
             foreach (Branch::active() as $branch) {
-                $add(JobController::REGION_PATH . $branch['slug'], null, 'daily', '0.8');
+                $add(JobController::REGION_PATH . $branch['slug'], $jobsLastModified[$branch['id']] ?? null, 'daily', '0.8');
             }
         }
         $add('news', null, 'daily', '0.8');

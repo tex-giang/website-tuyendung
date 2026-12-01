@@ -151,6 +151,20 @@ final class Job
         )->fetchColumn();
     }
 
+    /** @return array<int, int> ID nhà máy => thời điểm cập nhật danh sách việc làm. */
+    public static function listingLastModifiedByBranch(): array
+    {
+        $timestamps = Database::connection()->query(
+            "SELECT branch_id, MAX(UNIX_TIMESTAMP(updated_at))
+             FROM jobs
+             WHERE status IN ('published', 'expired')
+                OR (status IN ('paused', 'closed') AND posted_at IS NOT NULL)
+             GROUP BY branch_id"
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        return array_map('intval', $timestamps);
+    }
+
     public static function findPublishedBySlug(string $slug): ?array
     {
         $stmt = Database::connection()->prepare(
@@ -162,7 +176,8 @@ final class Job
 
     public static function incrementViews(int $id): void
     {
-        $stmt = Database::connection()->prepare('UPDATE jobs SET views = views + 1 WHERE id = :id');
+        // Lượt xem không làm mới ngày sửa nội dung (updated_at có ON UPDATE).
+        $stmt = Database::connection()->prepare('UPDATE jobs SET views = views + 1, updated_at = updated_at WHERE id = :id');
         $stmt->execute(['id' => $id]);
     }
 

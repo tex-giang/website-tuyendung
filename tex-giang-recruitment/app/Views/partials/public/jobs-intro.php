@@ -3,6 +3,7 @@ use App\Controllers\Public\JobController;
 
 $areaSlug = $area['slug'] ?? '';
 $areaName = $area['name'] ?? '';
+$regionLinks = array_intersect_key($branches, array_flip(['tan-huong', 'cai-lay', 'cho-gao']));
 $photo = match ($areaSlug) {
     'cai-lay', 'cho-gao' => [$areaSlug, 'Nhà máy ' . $areaName],
     default => ['tan-huong-2', 'Nhà máy Tân Hương 2'],
@@ -30,9 +31,12 @@ $photo = match ($areaSlug) {
       </h1>
       <p class="mt-4 max-w-[62ch] text-[18px] leading-[1.6] text-muted">
         <?php if ($area === null): ?>
-        Vị trí đang mở tại Nhà máy Tân Hương 2 và TEX-GIANG. Lọc theo khu sản xuất, khối hoặc bộ phận tuyển dụng.
-        <?php if (isset($branches['tan-huong'])): ?>
-        <a href="<?= url(JobController::REGION_PATH . 'tan-huong') ?>" class="inline-block text-body underline underline-offset-2 hover:text-accent">Xem việc làm tại Tân Hương</a>.
+        Lọc việc làm theo địa điểm, khối hoặc bộ phận.
+        <?php if ($regionLinks !== []): ?>
+        Xem việc làm tại
+        <?php foreach ($regionLinks as $slug => $name): ?>
+        <a href="<?= e(url(JobController::REGION_PATH . $slug)) ?>" class="inline-block text-body underline underline-offset-2 hover:text-accent" data-jobs-link><?= e($name) ?></a><?= $slug === array_key_last($regionLinks) ? '.' : ',' ?>
+        <?php endforeach; ?>
         <?php endif; ?>
         <?php else: ?>
         Tìm các vị trí đang tuyển tại khu <?= e($areaName) ?>.

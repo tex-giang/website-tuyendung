@@ -316,17 +316,19 @@
     }, 400);
   });
 
-  // Bấm vào link trong vùng kết quả (chip, phân trang, xoá hết) → fetch.
   layout.addEventListener('click', function (event) {
     // Nút mở bộ lọc được thay cùng vùng kết quả sau mỗi lần fetch.
     if (event.target.closest('#toggle-mobile-filters')) {
       openDrawer();
-      return;
     }
+  });
+
+  // Liên kết theo khu vực, chip và phân trang đều dùng cùng luồng fetch.
+  document.addEventListener('click', function (event) {
     var link = event.target.closest('[data-jobs-link]');
-    if (!link) return;
+    if (!link || event.defaultPrevented) return;
     var href = link.getAttribute('href');
-    if (!href || link.target === '_blank' || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    if (!href || link.target === '_blank' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
 
     event.preventDefault();
     var url = new URL(href, window.location.origin);

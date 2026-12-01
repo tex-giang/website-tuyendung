@@ -231,6 +231,17 @@ function vn_parse_date(?string $value): ?string
     return substr($datetime, 0, 10);
 }
 
+/** Ngày hiển thị dd/mm/yyyy với giá trị datetime chuẩn HTML. */
+function vn_date_html(?string $date, string $fallback = ''): string
+{
+    $iso = vn_parse_date($date);
+    if ($iso === null || str_starts_with($iso, '0000-')) {
+        return e($fallback);
+    }
+
+    return '<time datetime="' . e($iso) . '">' . e(vn_date($iso)) . '</time>';
+}
+
 /**
  * Chuẩn hoá ngày + giờ nhập tay về Y-m-d H:i:s; null nếu không hợp lệ.
  * Ngày không kèm giờ => 08:00:00.
