@@ -249,4 +249,22 @@ $branchContacts = \App\Models\BranchContact::activeGrouped();
 </script>
 
 <div id="fb-root"></div>
-<script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js#xfbml=1&version=v21.0"></script>
+<script>
+(function () {
+  const fanpage = document.querySelector('.footer-fanpage .fb-page');
+  if (!fanpage || !('IntersectionObserver' in window)) return;
+
+  const observer = new IntersectionObserver(function (entries) {
+    if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+
+    observer.disconnect();
+    const sdk = document.createElement('script');
+    sdk.src = 'https://connect.facebook.net/vi_VN/sdk.js#xfbml=1&version=v21.0';
+    sdk.async = true;
+    sdk.crossOrigin = 'anonymous';
+    document.head.appendChild(sdk);
+  }, { rootMargin: '0px 0px 300px' });
+
+  observer.observe(fanpage);
+})();
+</script>

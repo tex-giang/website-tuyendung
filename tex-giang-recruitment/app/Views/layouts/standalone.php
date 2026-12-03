@@ -18,6 +18,9 @@ $scripts = $page['scripts'] ?? [];
   <title><?= e($page['title'] ?? settings('seo_title', 'Tuyển dụng TEX-GIANG')) ?></title>
   <meta name="description" content="<?= e($page['description'] ?? settings('seo_description', '')) ?>">
   <meta name="robots" content="<?= e($page['robots'] ?? 'noindex') ?>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&amp;display=swap">
   <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
   <link rel="stylesheet" href="<?= asset('css/utilities.css') ?>">
   <link rel="stylesheet" href="<?= asset('css/custom.css') ?>">
