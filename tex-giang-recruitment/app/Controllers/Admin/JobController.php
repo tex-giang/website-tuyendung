@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Job;
+use App\Services\GoogleIndexing;
 use App\Services\JobImport;
 
 final class JobController extends Controller
@@ -91,6 +92,7 @@ final class JobController extends Controller
 
         $id = Job::create($data, (int) Session::get('auth_id'));
         AuditLog::record('job.create', 'job', $id, ['title' => $data['title']]);
+        GoogleIndexing::jobChanged(null, Job::adminFind($id));
         $message = 'Đã tạo tin tuyển dụng "' . $data['title'] . '".' . $this->blockSyncNote($data);
         if ($this->isAjaxRequest()) {
             $this->jsonResult(true, $message, url('admin/jobs'));
@@ -120,6 +122,7 @@ final class JobController extends Controller
 
         Job::update($jobId, $data);
         AuditLog::record('job.update', 'job', $jobId, ['title' => $data['title']]);
+        GoogleIndexing::jobChanged($existing, Job::adminFind($jobId));
         $message = 'Đã cập nhật tin tuyển dụng.' . $this->blockSyncNote($data);
         if ($this->isAjaxRequest()) {
             $this->jsonResult(true, $message, url('admin/jobs'));
@@ -150,6 +153,7 @@ final class JobController extends Controller
         }
         Job::changeStatus($jobId, $status);
         AuditLog::record('job.status', 'job', $jobId, ['status' => $status]);
+        GoogleIndexing::jobChanged($jobRow, Job::adminFind($jobId));
         if ($this->isAjaxRequest()) {
             $this->jsonResult(true, 'Đã chuyển trạng thái tin sang "' . self::STATUSES[$status] . '".', url('admin/jobs'));
         }
@@ -453,10 +457,12 @@ final class JobController extends Controller
                 if ($existing !== null) {
                     Job::update((int) $existing['id'], $data);
                     AuditLog::record('job.import_update', 'job', (int) $existing['id'], ['code' => $code, 'title' => $data['title']]);
+                    GoogleIndexing::jobChanged($existing, Job::adminFind((int) $existing['id']));
                     $updated++;
                 } else {
                     $jobId = Job::create($data, $userId);
                     AuditLog::record('job.import', 'job', $jobId, ['title' => $data['title']]);
+                    GoogleIndexing::jobChanged(null, Job::adminFind($jobId));
                     $created++;
                 }
             } catch (\Throwable $exception) {
@@ -503,6 +509,7 @@ final class JobController extends Controller
         $this->guardJobBranch($job);
         Job::softDelete($jobId);
         AuditLog::record('job.delete', 'job', $jobId, ['title' => $job['title']]);
+        GoogleIndexing::jobChanged($job, null);
         if ($this->isAjaxRequest()) {
             $this->jsonResult(true, 'Đã xoá tin "' . $job['title'] . '". Hồ sơ ứng tuyển liên quan vẫn được giữ.', url('admin/jobs'));
         }

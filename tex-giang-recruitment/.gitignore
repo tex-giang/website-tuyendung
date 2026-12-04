@@ -10,3 +10,6 @@
 
 # CKEditor 4 — tải riêng bằng tools/fetch-ckeditor.ps1 (2637 file, 4.2 MB) — không commit
 /public/assets/vendor/ckeditor4/
+
+# Khoá service account (Google Indexing API) — tuyệt đối không commit
+/storage/keys/

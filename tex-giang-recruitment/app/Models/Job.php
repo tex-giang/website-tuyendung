@@ -309,13 +309,29 @@ final class Job
      */
     public static function syncExpired(): int
     {
+        // Lấy slug các tin sắp hết hạn để báo Google gỡ (chỉ khi đã cấu hình Indexing API).
+        $expiringSlugs = [];
+        if (\App\Services\GoogleIndexing::isEnabled()) {
+            $expiringSlugs = Database::connection()->query(
+                "SELECT slug FROM jobs
+                 WHERE status = 'published' AND deleted_at IS NULL
+                   AND deadline IS NOT NULL AND deadline < CURDATE()"
+            )->fetchAll(PDO::FETCH_COLUMN);
+        }
+
         $stmt = Database::connection()->prepare(
             "UPDATE jobs SET status = 'expired', updated_at = NOW()
              WHERE status = 'published' AND deleted_at IS NULL
                AND deadline IS NOT NULL AND deadline < CURDATE()"
         );
         $stmt->execute();
-        return $stmt->rowCount();
+        $changed = $stmt->rowCount();
+
+        if ($changed > 0 && $expiringSlugs !== []) {
+            \App\Services\GoogleIndexing::jobsRemoved(array_map('strval', $expiringSlugs));
+        }
+
+        return $changed;
     }
 
     /** Sinh mã tin kế tiếp theo định dạng TD<yy>-0001 (reset theo năm). */

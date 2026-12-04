@@ -57,6 +57,8 @@ Cấu trúc dữ liệu nằm ở `app/Core/Seo.php`. Mọi node được gói t
 4. Kiểm tra cấu trúc dữ liệu: [Rich Results Test](https://search.google.com/test/rich-results)
    dán URL một tin tuyển dụng, phải báo **JobPosting — hợp lệ**.
 5. Google Jobs thường mất **3–7 ngày** mới hiển thị; kết quả tìm kiếm thường 1–4 tuần.
+6. Cài **Google Indexing API** để website tự báo Google mỗi khi đăng, sửa hoặc đóng tin
+   (vài giờ thay vì vài ngày): xem [08-google-indexing-api.md](08-google-indexing-api.md).
 
 ## 4. Bảo trì
 
