@@ -210,7 +210,8 @@ Mật khẩu     : Admin@123dev
 Gọi `GET /admin/api/applications/new?page=1&per_page=20` bằng phiên đăng nhập quản trị hoặc Bearer token của tích hợp. Tài khoản tương ứng cần quyền xem **Hồ sơ ứng tuyển**. API áp dụng phạm vi nhà máy của tài khoản.
 
 - `total` là tổng số hồ sơ đang ở trạng thái “Mới nhận” trong phạm vi được cấp quyền. Số này giảm khi nhân sự chuyển hồ sơ sang trạng thái khác.
-- `items` chứa hồ sơ của trang hiện tại theo thời gian nộp mới nhất, gồm mã hồ sơ, vị trí ứng tuyển, trạng thái và thời gian nộp. Hồ sơ chưa gắn tin tuyển dụng có `job_id` và `job_title` bằng `null`.
+- `items` chứa hồ sơ của trang hiện tại theo thời gian nộp mới nhất. Mỗi hồ sơ gồm `id`, `job_id`, `job_title`, `job_code`, `status`, `created_at` và thông tin ứng viên `full_name`, `phone`, `email`, `gender` (`nam`, `nu`, `khac` hoặc `null`), `birth_year`, `address`, `source`. Hồ sơ chưa gắn tin tuyển dụng có `job_id`, `job_title` và `job_code` bằng `null`. Trường ứng viên bỏ trống khi nộp là `null`. Không trả CV và lời nhắn.
+- Kết quả có thông tin cá nhân của ứng viên nên trả header `Cache-Control: no-store`. Chỉ cấp token cho hệ thống được phép xem hồ sơ, và hệ thống đó không được đưa số điện thoại ra nơi công khai.
 - `page` mặc định là 1. `per_page` mặc định là 20 và nhận giá trị từ 1 đến 100. Kết quả trả `page`, `per_page` và `pages`. Trang vượt phạm vi trả trang cuối. Khi chưa có hồ sơ, `total` là 0 và `items` là mảng rỗng.
 - Lỗi trả JSON với `ok: false`, `code` và `message`. HTTP 400 nếu tham số phân trang sai, 401 nếu thiếu xác thực hoặc thông tin xác thực không còn hiệu lực và 403 nếu thiếu quyền xem hồ sơ.
 

@@ -36,10 +36,20 @@ final class ApplicationController extends Controller
             'id' => (int) $application['id'],
             'job_id' => $application['job_id'] !== null ? (int) $application['job_id'] : null,
             'job_title' => $application['job_title'],
+            'job_code' => $application['job_code'],
             'status' => $application['status'],
             'created_at' => $application['created_at'],
+            'full_name' => $application['full_name'],
+            'phone' => $application['phone'],
+            'email' => $application['email'],
+            'gender' => $application['gender'],
+            'birth_year' => $application['birth_year'] !== null ? (int) $application['birth_year'] : null,
+            'address' => $application['address'],
+            'source' => $application['source'],
         ], $result['items']);
 
+        // Có thông tin cá nhân của ứng viên: không cho trình duyệt hay proxy lưu lại.
+        header('Cache-Control: no-store, private');
         $this->json(['ok' => true] + $result);
     }
 
