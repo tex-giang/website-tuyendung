@@ -233,6 +233,19 @@ final class ApplicationController extends Controller
 
         $note = 'Khu mong muốn: ' . (string) $branch['name'] . ' (nộp nhanh)';
 
+        // Tệp CV KHÔNG bắt buộc: storeCv() trả ok=true và data rỗng khi không có tệp.
+        $upload = UploadService::storeCv($_FILES['cv'] ?? null);
+        if (!$upload['ok']) {
+            $errors['cv'] = (string) $upload['error'];
+            Session::flash('_quick_errors', $errors);
+            Session::flash('_quick_old', $data);
+            Session::flash('_error', 'Tệp CV chưa hợp lệ. Vui lòng chọn tệp khác hoặc bỏ trống mục này.');
+            $this->redirect(url('tuyen-dung'));
+        }
+        if (($upload['data']['cv_original_name'] ?? '') !== '') {
+            $note .= "\nCó đính kèm CV: " . (string) $upload['data']['cv_original_name'];
+        }
+
         try {
             $applicationId = Application::create([
                 'job_id'    => $job !== null ? (int) $job['id'] : null,
@@ -240,8 +253,13 @@ final class ApplicationController extends Controller
                 'phone'     => $this->normalizePhone($data['phone']),
                 'message'   => $note,
                 'source'    => 'Website — form nộp nhanh',
+                ...$upload['data'],
             ]);
         } catch (\Throwable $e) {
+            // Ghi DB lỗi thì xoá tệp vừa lưu để không bỏ rơi tệp mồ côi.
+            if (($upload['data']['cv_stored_name'] ?? '') !== '') {
+                UploadService::delete((string) $upload['data']['cv_stored_name']);
+            }
             error_log('[TEX-GIANG] Lỗi lưu hồ sơ nhanh: ' . $e->getMessage());
             Session::flash('_error', 'Không lưu được hồ sơ do lỗi hệ thống. Vui lòng thử lại hoặc dùng trang ứng tuyển đầy đủ.');
             $this->redirect(url('apply/error'));

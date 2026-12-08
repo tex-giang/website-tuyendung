@@ -83,7 +83,7 @@ $oldJob = $val('job_slug');
     <p class="gf-alert" role="alert">Hồ sơ chưa hoàn tất. Vui lòng kiểm tra các mục được đánh dấu bên dưới.</p>
     <?php endif; ?>
 
-    <form id="gf-form" class="gf-form" method="POST" action="<?= url('tuyen-dung') ?>">
+    <form id="gf-form" class="gf-form" method="POST" action="<?= url('tuyen-dung') ?>" enctype="multipart/form-data">
       <?= csrf_field() ?>
       <input type="text" name="website" value="" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
 
@@ -131,6 +131,22 @@ $oldJob = $val('job_slug');
         </select>
         <p class="gf-hint" id="gf-position-hint">Chọn nhà máy trước để xem vị trí đang tuyển tại khu đó.</p>
         <p class="gf-error"><?= e($err('job_slug') !== '' ? $err('job_slug') : 'Chọn vị trí bạn muốn ứng tuyển.') ?></p>
+      </div>
+
+      <div class="<?= $fieldClass('cv') ?>" data-field="cv">
+        <label class="gf-label" for="gf-cv">Tệp CV <span class="gf-optional">(không bắt buộc)</span></label>
+        <div class="gf-file-row">
+          <input class="form-input gf-file" id="gf-cv" name="cv" type="file"
+                 accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                 data-cv-input data-cv-max="<?= (int) \App\Services\UploadService::MAX_BYTES ?>" aria-describedby="gf-cv-hint">
+          <button type="button" class="gf-file-clear" data-cv-clear aria-label="Bỏ tệp CV đã chọn" title="Bỏ tệp CV" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+              <path d="M2.5 2.5l11 11M13.5 2.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <p class="gf-hint" id="gf-cv-hint" data-cv-status hidden></p>
+        <p class="gf-error"><?= e($err('cv')) ?></p>
       </div>
 
       <div class="<?= $fieldClass('terms') ?>" data-field="terms">

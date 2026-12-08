@@ -97,3 +97,74 @@
   // Giữ lựa chọn cũ khi server trả lại form kèm lỗi.
   rebuild(select.value);
 })();
+
+/* ---------------------------------------------------------------------------
+ * Tệp CV (không bắt buộc).
+ * Chỉ báo trạng thái tệp đã chọn; KHÔNG chặn submit vì gửi hồ sơ không kèm CV
+ * vẫn hợp lệ. Tệp quá lớn thì báo trước để ứng viên khỏi mất công chờ.
+ * ------------------------------------------------------------------------- */
+(function () {
+  'use strict';
+
+  var input = document.querySelector('[data-cv-input]');
+  if (!input) return;
+
+  var status = document.querySelector('[data-cv-status]');
+  var clearBtn = document.querySelector('[data-cv-clear]');
+  var maxBytes = parseInt(input.getAttribute('data-cv-max'), 10) || 10 * 1024 * 1024;
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function setStatus(text, isError) {
+    if (!status) return;
+    status.textContent = text;
+    status.hidden = text === '';
+    status.classList.toggle('gf-hint--error', !!isError);
+  }
+
+  function sync() {
+    var file = input.files && input.files[0];
+    if (clearBtn) clearBtn.hidden = !file;
+
+    if (!file) {
+      setStatus('', false);
+      return;
+    }
+
+    if (file.size > maxBytes) {
+      setStatus('Tệp ' + formatSize(file.size) + ' vượt quá 10 MB. Vui lòng chọn tệp nhỏ hơn — hồ sơ vẫn gửi được nếu bỏ trống mục này.', true);
+      return;
+    }
+
+    setStatus('Đã chọn: ' + file.name + ' · ' + formatSize(file.size), false);
+  }
+
+  input.addEventListener('change', sync);
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      input.value = '';
+      sync();
+      input.focus();
+    });
+  }
+
+  // Nếu trình duyệt không gửi được tệp (quá lớn / mất kết nối) thì PHP nhận
+  // $_FILES rỗng — bỏ tệp để hồ sơ vẫn gửi được.
+  var form = document.getElementById('gf-form');
+  if (form) {
+    form.addEventListener('submit', function () {
+      var file = input.files && input.files[0];
+      if (file && file.size > maxBytes) {
+        input.value = '';
+        sync();
+      }
+    });
+  }
+
+  sync();
+})();

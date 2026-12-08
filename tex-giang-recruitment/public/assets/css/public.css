@@ -1070,10 +1070,58 @@ dialog.urgent-dialog > div {
   color: var(--tg-body);
 }
 .gf-label .req { color: #b3261e; }
+.gf-label .gf-optional { font-weight: 400; font-size: 13px; color: var(--tg-muted); }
 .gf-hint { margin: 6px 0 0; font-size: 13px; color: var(--tg-muted); }
 .gf-error { display: none; margin: 6px 0 0; font-size: 13px; color: #b3261e; }
 .gf-field.has-error .gf-error { display: block; }
 .gf-field.has-error .form-input { border-color: #b3261e; }
+
+/* Tệp CV — không bắt buộc */
+.gf-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gf-file-row .gf-file { flex: 1; min-width: 0; }
+.gf-file-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--tg-line, #dbe4de);
+  border-radius: 8px;
+  background: #fff;
+  color: #b3261e;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.gf-file-clear:hover,
+.gf-file-clear:focus-visible {
+  background: #fdf0ef;
+  border-color: #b3261e;
+}
+.gf-file {
+  padding: 9px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gf-file::file-selector-button {
+  margin-right: 12px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tg-surface, #f2f6f3);
+  color: var(--tg-body);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gf-hint--error { color: #b3261e; }
 
 /* chọn nơi làm việc */
 .gf-radios {
