@@ -77,6 +77,7 @@ $router->post('/admin/jobs/{id}/delete', [JobController::class, 'destroy'], $gua
 
 // Hồ sơ ứng tuyển
 $router->get('/admin/api/applications/new', [ApplicationController::class, 'newApplications']);
+$router->get('/admin/api/applications/stats', [ApplicationController::class, 'stats']);
 $router->get('/admin/applications', [ApplicationController::class, 'index'], $guard('applications'));
 $router->get('/admin/applications/{id}', [ApplicationController::class, 'show'], $guard('applications'));
 $router->post('/admin/applications/{id}/status', [ApplicationController::class, 'updateStatus'], $guard('applications', 'update'));

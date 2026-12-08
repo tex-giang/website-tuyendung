@@ -226,4 +226,83 @@ final class Application
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
     }
+
+    /**
+     * Số liệu tổng hợp cho API tích hợp: không có thông tin cá nhân của ứng viên.
+     * $from, $to là ngày Y-m-d (tính cả hai ngày), theo giờ lưu trong DB.
+     *
+     * @param array{id: int, role: string}|null $user Tài khoản tích hợp, null = phiên quản trị
+     * @return array<string, mixed>
+     */
+    public static function statsForRange(string $from, string $to, ?array $user = null): array
+    {
+        $pdo = Database::connection();
+        [$branchWhere, $branchParams] = \App\Core\Permissions::branchSql('j.branch_id', $user);
+        $scope = $branchWhere !== '' ? ' AND ' . $branchWhere : '';
+        $base = ' FROM applications a LEFT JOIN jobs j ON j.id = a.job_id';
+        $range = ' WHERE a.created_at >= :from_at AND a.created_at < :to_at' . $scope;
+        $params = array_merge([
+            'from_at' => $from . ' 00:00:00',
+            'to_at'   => date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00',
+        ], $branchParams);
+
+        $rows = static function (string $sql, array $bind) use ($pdo): array {
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($bind);
+            return $stmt->fetchAll();
+        };
+
+        $byStatus = array_fill_keys(array_keys(self::STATUSES), 0);
+        foreach ($rows('SELECT a.status, COUNT(*) AS total' . $base . $range . ' GROUP BY a.status', $params) as $row) {
+            $byStatus[$row['status']] = (int) $row['total'];
+        }
+
+        $statusNow = array_fill_keys(array_keys(self::STATUSES), 0);
+        $nowWhere = $branchWhere !== '' ? ' WHERE ' . $branchWhere : '';
+        foreach ($rows('SELECT a.status, COUNT(*) AS total' . $base . $nowWhere . ' GROUP BY a.status', $branchParams) as $row) {
+            $statusNow[$row['status']] = (int) $row['total'];
+        }
+
+        $byJob = array_map(static fn(array $r): array => [
+            'job_id' => $r['job_id'] !== null ? (int) $r['job_id'] : null,
+            'job_title' => $r['job_title'],
+            'total' => (int) $r['total'],
+        ], $rows(
+            'SELECT a.job_id, MAX(j.title) AS job_title, COUNT(*) AS total' . $base . $range
+            . ' GROUP BY a.job_id ORDER BY total DESC LIMIT 20',
+            $params
+        ));
+
+        $byDay = array_map(static fn(array $r): array => ['day' => $r['day'], 'total' => (int) $r['total']], $rows(
+            'SELECT DATE(a.created_at) AS day, COUNT(*) AS total' . $base . $range . ' GROUP BY DATE(a.created_at) ORDER BY day',
+            $params
+        ));
+
+        $bySource = array_map(static fn(array $r): array => ['source' => $r['source'], 'total' => (int) $r['total']], $rows(
+            'SELECT a.source, COUNT(*) AS total' . $base . $range . ' GROUP BY a.source ORDER BY total DESC LIMIT 10',
+            $params
+        ));
+
+        $interviewParams = array_merge([
+            'from_at' => $params['from_at'],
+            'to_at' => $params['to_at'],
+        ], $branchParams);
+        $interviews = (int) ($rows(
+            'SELECT COUNT(*) AS total' . $base
+            . ' WHERE a.appointment_at >= :from_at AND a.appointment_at < :to_at' . $scope,
+            $interviewParams
+        )[0]['total'] ?? 0);
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'total' => array_sum($byStatus),
+            'by_status' => $byStatus,
+            'status_now' => $statusNow,
+            'by_job' => $byJob,
+            'by_day' => $byDay,
+            'by_source' => $bySource,
+            'interviews' => $interviews,
+        ];
+    }
 }

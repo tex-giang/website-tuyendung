@@ -190,6 +190,7 @@ Mật khẩu     : Admin@123dev
 | POST | `/admin/jobs/{id}/delete` | Xoá mềm (giữ hồ sơ ứng tuyển) |
 | GET | `/admin/applications` | Hồ sơ ứng tuyển: tìm, lọc trạng thái/vị trí, phân trang |
 | GET | `/admin/api/applications/new` | Danh sách và tổng số hồ sơ đang ở trạng thái “Mới nhận” (JSON) |
+| GET | `/admin/api/applications/stats` | Số liệu hồ sơ trong một khoảng ngày, không có thông tin ứng viên (JSON) |
 | GET | `/admin/applications/{id}` | Chi tiết hồ sơ + timeline + ghi chú + lịch phỏng vấn |
 | POST | `/admin/applications/{id}/status` | Đổi trạng thái, ghi lịch sử |
 | GET | `/admin/applications/{id}/cv` | Tải CV (chỉ khi đăng nhập, file ngoài public) |
@@ -214,6 +215,15 @@ Gọi `GET /admin/api/applications/new?page=1&per_page=20` bằng phiên đăng 
 - Kết quả có thông tin cá nhân của ứng viên nên trả header `Cache-Control: no-store`. Chỉ cấp token cho hệ thống được phép xem hồ sơ, và hệ thống đó không được đưa số điện thoại ra nơi công khai.
 - `page` mặc định là 1. `per_page` mặc định là 20 và nhận giá trị từ 1 đến 100. Kết quả trả `page`, `per_page` và `pages`. Trang vượt phạm vi trả trang cuối. Khi chưa có hồ sơ, `total` là 0 và `items` là mảng rỗng.
 - Lỗi trả JSON với `ok: false`, `code` và `message`. HTTP 400 nếu tham số phân trang sai, 401 nếu thiếu xác thực hoặc thông tin xác thực không còn hiệu lực và 403 nếu thiếu quyền xem hồ sơ.
+
+### API số liệu hồ sơ
+
+`GET /admin/api/applications/stats?from=2026-12-01&to=2026-12-08` dùng cùng cách xác thực và phạm vi nhà máy với API hồ sơ mới. Không trả thông tin cá nhân của ứng viên.
+
+- `from`, `to`: ngày `YYYY-MM-DD`, tính cả hai ngày, theo giờ lưu trong DB. Mặc định 30 ngày tới hôm nay. Tối đa 2 năm.
+- `total`: số hồ sơ nộp trong khoảng. `by_status`: các hồ sơ đó đang ở trạng thái nào. `status_now`: toàn bộ hồ sơ theo trạng thái hiện tại, không lọc ngày. `statuses`: nhãn tiếng Việt của trạng thái.
+- `by_job` (tối đa 20 vị trí nhiều hồ sơ nhất), `by_day`, `by_source` (tối đa 10 nguồn), `interviews`: số lịch phỏng vấn hẹn trong khoảng.
+- Lỗi `400 invalid_range` khi ngày sai dạng, `from` sau `to` hoặc khoảng quá 2 năm.
 
 #### Cấu hình ứng dụng bên ngoài
 

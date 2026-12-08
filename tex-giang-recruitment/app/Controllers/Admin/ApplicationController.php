@@ -53,6 +53,32 @@ final class ApplicationController extends Controller
         $this->json(['ok' => true] + $result);
     }
 
+    /** Số liệu hồ sơ trong một khoảng ngày (không có thông tin cá nhân). from/to: Y-m-d, mặc định 30 ngày gần nhất. */
+    public function stats(): never
+    {
+        $integrationUser = ApplicationApiAuth::authorize();
+        $valid = static function (string $value): bool {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            return $date !== false && $date->format('Y-m-d') === $value;
+        };
+        $to = (string) ($_GET['to'] ?? date('Y-m-d'));
+        $from = (string) ($_GET['from'] ?? date('Y-m-d', strtotime($to . ' -29 days')));
+        if (!$valid($from) || !$valid($to) || $from > $to) {
+            $this->json([
+                'ok' => false,
+                'code' => 'invalid_range',
+                'message' => 'from và to phải là ngày dạng YYYY-MM-DD, from không sau to.',
+            ], 400);
+        }
+        if ((strtotime($to) - strtotime($from)) / 86400 > 731) {
+            $this->json(['ok' => false, 'code' => 'invalid_range', 'message' => 'Khoảng thời gian tối đa 2 năm.'], 400);
+        }
+
+        $result = Application::statsForRange($from, $to, $integrationUser);
+        header('Cache-Control: no-store, private');
+        $this->json(['ok' => true, 'statuses' => Application::STATUSES] + $result);
+    }
+
     public function index(): void
     {
         $filters = [
