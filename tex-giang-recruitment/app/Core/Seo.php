@@ -12,8 +12,7 @@ use App\Models\Branch;
  *  - <link rel="canonical"> gộp các URL trùng (?page=, utm_source=...) về một địa chỉ,
  *    tránh Google chia nhỏ tín hiệu trên nhiều bản sao của cùng một trang.
  *  - robots.txt + sitemap.xml cho Google biết đường vào và trang nào còn mới.
- *  - JobPosting JSON-LD là nguồn duy nhất để tin tuyển dụng lên Google Jobs;
- *    thiếu nó thì tin chỉ nằm trong kết quả web thường.
+ *  - JobPosting JSON-LD giúp tin tuyển dụng đủ điều kiện xuất hiện trong Google Việc làm.
  *
  * URL trong JSON-LD và sitemap phải tuyệt đối, lấy theo APP_URL trong .env
  * chứ không theo $_SERVER['HTTP_HOST'] — Host do client gửi nên có thể bị giả.
@@ -253,19 +252,32 @@ final class Seo
             $node['baseSalary'] = $salary;
         }
 
-        $experience = trim(self::plain((string) ($job['experience'] ?? '')));
+        $requirements = self::descriptionHtml((string) ($job['requirements'] ?? ''));
+        if ($requirements !== '') {
+            $node['qualifications'] = $requirements;
+            $node['description'] .= '<p><strong>Yêu cầu ứng viên</strong></p>' . $requirements;
+        }
+
+        $experience = self::plain((string) ($job['experience'] ?? ''));
         if ($experience !== '') {
             $node['experienceRequirements'] = $experience;
+
+            // Google cần thấy yêu cầu kinh nghiệm trong description.
+            $descriptionText = self::plain((string) preg_replace(
+                '~</?(?:p|br|li)\b[^>]*>~i',
+                ' ',
+                $node['description']
+            ));
+            $experiencePattern = '/(?<![\p{L}\p{N}])' . preg_quote($experience, '/') . '(?![\p{L}\p{N}])/iu';
+            if (preg_match($experiencePattern, $descriptionText) !== 1) {
+                $node['description'] .= '<p><strong>Kinh nghiệm:</strong> ' . e($experience) . '</p>';
+            }
         }
 
         $benefits = self::descriptionHtml((string) ($job['benefits'] ?? ''));
         if ($benefits !== '') {
             $node['jobBenefits'] = $benefits;
-        }
-
-        $requirements = self::descriptionHtml((string) ($job['requirements'] ?? ''));
-        if ($requirements !== '') {
-            $node['qualifications'] = $requirements;
+            $node['description'] .= '<p><strong>Quyền lợi</strong></p>' . $benefits;
         }
 
         return $node;
