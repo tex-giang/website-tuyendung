@@ -13,3 +13,6 @@
 
 # Khoá service account (Google Indexing API) — tuyệt đối không commit
 /storage/keys/
+
+# Goi ban giao: chua mat khau va backup DB - tuyet doi khong commit/upload
+/_handover/

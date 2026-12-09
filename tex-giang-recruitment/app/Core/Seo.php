@@ -29,6 +29,15 @@ final class Seo
         'Bình Ninh' => '84515',
     ];
 
+    // 34 tỉnh, thành phố sau sắp xếp đơn vị hành chính 2025.
+    private const PROVINCES = [
+        'Hà Nội', 'Huế', 'Hải Phòng', 'Đà Nẵng', 'Hồ Chí Minh', 'Cần Thơ',
+        'Lai Châu', 'Điện Biên', 'Sơn La', 'Lạng Sơn', 'Quảng Ninh', 'Thanh Hóa', 'Nghệ An', 'Hà Tĩnh',
+        'Cao Bằng', 'Tuyên Quang', 'Lào Cai', 'Thái Nguyên', 'Phú Thọ', 'Bắc Ninh', 'Hưng Yên', 'Ninh Bình',
+        'Quảng Trị', 'Quảng Ngãi', 'Gia Lai', 'Khánh Hòa', 'Lâm Đồng', 'Đắk Lắk', 'Đồng Nai', 'Tây Ninh',
+        'Vĩnh Long', 'Đồng Tháp', 'Cà Mau', 'An Giang',
+    ];
+
     /** Gốc website (không có dấu / ở cuối). */
     public static function base(): string
     {
@@ -283,51 +292,157 @@ final class Seo
         return $node;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Nơi làm việc. Ưu tiên "Địa điểm làm việc" của tin (đúng chữ hiển thị trên trang,
+     * ví dụ lô cụ thể trong KCN), thiếu thì lấy địa chỉ nhà máy.
+     * "Nhà máy X – địa chỉ" được tách: phần trước dấu gạch thành Place.name.
+     * @return array<string, mixed>
+     */
     private static function jobLocation(array $job): array
     {
-        $street = trim((string) ($job['branch_address'] ?? ''));
-        if ($street === '') {
-            $street = trim((string) ($job['location'] ?? ''));
+        $location = trim((string) ($job['location'] ?? ''));
+        $branchAddress = trim((string) ($job['branch_address'] ?? ''));
+        $branchName = trim((string) ($job['branch_name'] ?? ''));
+
+        [$name, $address] = self::splitPlaceName($location);
+        // Địa điểm của tin chỉ là tên ngắn (không có dấu phẩy) thì dùng địa chỉ nhà máy.
+        if (!str_contains($address, ',') && $branchAddress !== '') {
+            if ($name === '' && preg_match('/^(Nhà máy|Xí nghiệp|Văn phòng|Chi nhánh)\s/iu', $address) === 1) {
+                $name = $address;
+            }
+            [, $address] = self::splitPlaceName($branchAddress);
+        }
+        if ($name === '' && $branchName !== '') {
+            $name = preg_match('/^(Nhà máy|Xí nghiệp|Văn phòng|Chi nhánh)\s/iu', $branchName) === 1
+                ? $branchName
+                : 'Nhà máy ' . $branchName;
         }
 
-        return [
-            '@type'   => 'Place',
-            'address' => self::postalAddress($street, (string) ($job['branch_name'] ?? '')),
-        ];
+        $place = ['@type' => 'Place'];
+        if ($name !== '') {
+            $place['name'] = self::plain($name);
+        }
+        $place['address'] = self::postalAddress($address, $branchName);
+
+        return $place;
     }
 
-    /** @return array<string, mixed> */
-    private static function postalAddress(string $street, string $locality): array
+    /**
+     * "Nhà máy Tân Hương – Lô BI-8, đường D3, …" -> ['Nhà máy Tân Hương', 'Lô BI-8, đường D3, …'].
+     * Chỉ tách khi phần đầu là tên cơ sở và không chứa dấu phẩy.
+     * @return array{0: string, 1: string}
+     */
+    private static function splitPlaceName(string $text): array
     {
-        $node = ['@type' => 'PostalAddress', 'addressCountry' => 'VN'];
+        $text = trim($text);
+        if (preg_match('/^([^,]{2,80}?)\s+[–—-]\s+(.+)$/u', $text, $m) === 1
+            && preg_match('/^(Nhà máy|Xí nghiệp|Văn phòng|Chi nhánh|Trụ sở|Kho|Xưởng)\s/iu', $m[1]) === 1) {
+            return [trim($m[1]), trim($m[2])];
+        }
 
+        return ['', $text];
+    }
+
+    /**
+     * Tách địa chỉ một dòng thành các trường của PostalAddress:
+     *   "Lô BI-8, đường D3, KCN Tân Hương, Xã Tân Hương, Tỉnh Đồng Tháp[, Việt Nam]"
+     *   -> streetAddress "Lô BI-8, đường D3, KCN Tân Hương", addressLocality "Tân Hương",
+     *      addressRegion "Đồng Tháp", postalCode "84608", addressCountry "VN".
+     * Có hay không có "Việt Nam" ở cuối đều được; xã/tỉnh/quốc gia không lặp lại trong streetAddress.
+     * @return array<string, mixed>
+     */
+    private static function postalAddress(string $address, string $fallbackLocality = ''): array
+    {
+        $node = ['@type' => 'PostalAddress'];
+
+        $parts = array_values(array_filter(
+            array_map(static fn(string $p): string => trim($p, " \t\n\r\0\x0B."), explode(',', $address)),
+            static fn(string $p): bool => $p !== ''
+        ));
+
+        // Quốc gia ở cuối (có hoặc không) — luôn ghi addressCountry = VN.
+        if ($parts !== [] && preg_match('/^(?:Việt\s*Nam|Viet\s*Nam|Vietnam|VN)$/iu', (string) end($parts)) === 1) {
+            array_pop($parts);
+        }
+
+        // Tỉnh / thành phố.
+        $region = '';
+        if ($parts !== []) {
+            $region = self::regionName((string) end($parts));
+            if ($region !== '') {
+                array_pop($parts);
+            }
+        }
+
+        // Xã / phường / đặc khu ngay trước tỉnh.
+        $locality = '';
+        if ($parts !== [] && $region !== '') {
+            $candidate = (string) end($parts);
+            if (preg_match('/^(?:Xã|Phường|Thị trấn|Đặc khu)\s+(.+)$/iu', $candidate, $m) === 1) {
+                $locality = trim($m[1]);
+                array_pop($parts);
+            } elseif (isset(self::DONG_THAP_POSTAL_CODES[self::titleCase($candidate)])) {
+                // Địa chỉ cũ chỉ ghi tên xã không có chữ "Xã".
+                $locality = self::titleCase($candidate);
+                array_pop($parts);
+            }
+        }
+
+        $street = implode(', ', $parts);
         if ($street !== '') {
             $node['streetAddress'] = $street;
+        }
+
+        if ($locality === '' && $fallbackLocality !== '') {
+            $locality = $fallbackLocality;
         }
         if ($locality !== '') {
             $node['addressLocality'] = $locality;
         }
-
-        $parts = array_filter(array_map('trim', explode(',', $street)), static fn(string $p): bool => $p !== '');
-        if (preg_match('/^(?:Việt Nam|Vietnam|VN)\.?$/iu', (string) end($parts)) === 1) {
-            array_pop($parts);
-        }
-
-        $region = rtrim((string) array_pop($parts), '.');
-        if (preg_match('/^(?:Tỉnh\s+)?Đồng Tháp$/iu', $region) === 1) {
-            $node['addressRegion'] = 'Đồng Tháp';
-            $commune = preg_replace('/^Xã\s+/iu', '', (string) end($parts));
-            $commune = mb_convert_case((string) $commune, MB_CASE_TITLE, 'UTF-8');
-            if (isset(self::DONG_THAP_POSTAL_CODES[$commune])) {
-                $node['addressLocality'] = $commune;
-                $node['postalCode'] = self::DONG_THAP_POSTAL_CODES[$commune];
-            }
-        } elseif (preg_match('/^(Tỉnh|Thành phố|TP\.?)\s/iu', $region) === 1) {
+        if ($region !== '') {
             $node['addressRegion'] = $region;
         }
 
+        $commune = self::titleCase($locality);
+        if ($region === 'Đồng Tháp' && isset(self::DONG_THAP_POSTAL_CODES[$commune])) {
+            $node['postalCode'] = self::DONG_THAP_POSTAL_CODES[$commune];
+        }
+
+        $node['addressCountry'] = 'VN';
+
         return $node;
+    }
+
+    /** "Tỉnh Đồng Tháp" / "Đồng Tháp" / "TP. Hồ Chí Minh" -> tên tỉnh; không phải tỉnh -> ''. */
+    private static function regionName(string $part): string
+    {
+        $name = trim((string) preg_replace('/^(?:Tỉnh|Thành phố|TP\.?)\s*/iu', '', $part));
+        $hasPrefix = $name !== $part;
+
+        foreach (self::PROVINCES as $province) {
+            if (self::sameName($name, $province)) {
+                return $province;
+            }
+        }
+
+        return $hasPrefix ? $name : '';
+    }
+
+    private static function sameName(string $a, string $b): bool
+    {
+        // So không phân biệt hoa thường và kiểu bỏ dấu "Hoá"/"Hóa".
+        $normalize = static fn(string $s): string => str_replace(
+            ['oá', 'oà', 'oả', 'oã', 'oạ', 'uý', 'uỳ', 'uỷ', 'uỹ', 'uỵ'],
+            ['óa', 'òa', 'ỏa', 'õa', 'ọa', 'úy', 'ùy', 'ủy', 'ũy', 'ụy'],
+            mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s)), 'UTF-8')
+        );
+
+        return $normalize($a) === $normalize($b);
+    }
+
+    private static function titleCase(string $value): string
+    {
+        return mb_convert_case(trim($value), MB_CASE_TITLE, 'UTF-8');
     }
 
     /** @return array<string, mixed> */
